@@ -57,16 +57,25 @@ impl DieselAsync {
     }
 }
 
-// #[cfg(feature = "async_diesel")]
 use diesel_async::pooled_connection::AsyncDieselConnectionManager;
-use diesel_async::pooled_connection::ManagerConfig;
-use diesel_async::pooled_connection::{self, bb8::Pool};
 use diesel_async::AsyncPgConnection;
 
+// diesel-async + deadpool — mirrors hyperswitch-card-vault's actual production setup
+// (create_database_connection_pool in its src/storage.rs): only max_size is set,
+// matching vault's shipped config (no recycle/create/wait timeouts configured there).
 #[cfg(feature = "async_diesel")]
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct DieselPureAsync {
-    pool: bb8::Pool<AsyncDieselConnectionManager<AsyncPgConnection>>,
+    pool: diesel_async::pooled_connection::deadpool::Pool<AsyncPgConnection>,
+}
+
+// deadpool::managed::Pool<M>'s own Debug impl requires the pooled connection type
+// (AsyncPgConnection) to be Debug, which it isn't — so derive can't be used here.
+#[cfg(feature = "async_diesel")]
+impl std::fmt::Debug for DieselPureAsync {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DieselPureAsync").finish()
+    }
 }
 
 #[cfg(feature = "async_diesel")]
@@ -90,22 +99,16 @@ impl DieselPureAsync {
 #[async_trait::async_trait]
 impl DatabasePooling for DieselPureAsync {
     type ConnectionManager = AsyncDieselConnectionManager<AsyncPgConnection>;
-    type ConnectionPool = pooled_connection::bb8::Pool<AsyncPgConnection>;
-    type PooledConnection<'a> = pooled_connection::bb8::PooledConnection<'a, AsyncPgConnection>;
+    type ConnectionPool = diesel_async::pooled_connection::deadpool::Pool<AsyncPgConnection>;
+    type PooledConnection<'a> = diesel_async::pooled_connection::deadpool::Object<AsyncPgConnection>;
 
     #[allow(clippy::expect_used)]
     async fn build_pool(database_url: &str, max_size: u32) -> Self::ConnectionPool {
-        let mut config = pooled_connection::ManagerConfig::default();
-        config.recycling_method = pooled_connection::RecyclingMethod::Fast;
-        let manager = Self::ConnectionManager::new_with_config(database_url, config);
-        Self::ConnectionPool::builder()
-            .max_size(max_size)
-            .min_idle(Some(5))
-            .max_lifetime(Some(std::time::Duration::from_secs(60 * 60 * 24)))
-            .idle_timeout(Some(std::time::Duration::from_secs(60 * 2)))
-            .build(manager)
-            .await
-            .expect("Failed to create PostgresSQL connection pool")
+        let manager = Self::ConnectionManager::new(database_url);
+        diesel_async::pooled_connection::deadpool::Pool::builder(manager)
+            .max_size(max_size as usize)
+            .build()
+            .expect("Failed to create PostgreSQL connection pool")
     }
 
     #[allow(clippy::expect_used)]
@@ -117,19 +120,6 @@ impl DatabasePooling for DieselPureAsync {
             .expect("Couldn't retrieve PostgreSQL connection")
     }
 }
-
-// impl DieselPureAsync {
-//     #[tracing::instrument]
-//     pub async fn new(database_url: &str) -> Self
-//     where
-//         Self: DatabasePooling,
-//     {
-//         let pool_size: u32 = std::env::var("DB_POOL_SIZE").unwrap_or("10".to_string()).parse().unwrap_or(10);
-//         let pool = Self::build_pool(database_url, pool_size).await;
-//         Self { pool }
-
-//     }
-// }
 
 #[cfg(feature = "diesel")]
 #[async_trait::async_trait]

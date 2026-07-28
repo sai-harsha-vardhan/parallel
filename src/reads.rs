@@ -71,13 +71,11 @@ impl Reads {
     pub async fn read_pi(store: &pooling::DieselPureAsync, pid: String) -> models::PaymentIntent {
         use crate::schema::payment_intent::dsl::*;
         let mut conn = pooling::get_connection(store).await;
-        let pi = payment_intent
+        payment_intent
             .filter(payment_id.eq(pid))
             .get_result::<models::PaymentIntent>(&mut conn)
             .await
-            .expect("Error loading payment_intent");
-        // drop(conn);
-        pi
+            .expect("Error loading payment_intent")
     }
 
     #[tracing::instrument(skip_all)]
@@ -87,6 +85,26 @@ impl Reads {
         ix: i8,
     ) -> models::PaymentIntent {
         instrument(|| Self::read_pi(store, pid), ix).await
+    }
+
+    #[tracing::instrument(skip_all)]
+    pub async fn _read_pi(store: pooling::DieselPureAsync, pid: String) -> models::PaymentIntent {
+        use crate::schema::payment_intent::dsl::*;
+        let mut conn = pooling::get_connection(&store).await;
+        payment_intent
+            .filter(payment_id.eq(pid))
+            .get_result::<models::PaymentIntent>(&mut conn)
+            .await
+            .expect("Error loading payment_intent")
+    }
+
+    #[tracing::instrument(skip_all)]
+    pub async fn _read_pi_with_instrument(
+        store: pooling::DieselPureAsync,
+        pid: String,
+        ix: i8,
+    ) -> models::PaymentIntent {
+        instrument(|| Self::_read_pi(store, pid), ix).await
     }
 }
 

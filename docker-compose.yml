@@ -17,14 +17,14 @@ services:
   pg:
     image: postgres:14.5
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - pg_data:/VAR/LIB/POSTGRESQL/DATA
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=diesel_demo
-    cpuset: "10-11"
+    cpuset: "0-1"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -58,6 +58,7 @@ services:
       - CARGO_TARGET_DIR=/cargo_build_cache
       - DATABASE_URL=postgres://postgres:postgres@pg/diesel_demo
       - JAEGER_ENDPOINT=jaeger:6831
+      - CARGO_BIN_NAME=${DB_MODE}
       - DB_POOL_SIZE=64
       - WORKER=4
       - SHUTDOWN_TIMEOUT=2000
@@ -96,9 +97,10 @@ services:
         condition: service_healthy
     volumes:
       - ./:/mnt/locust
-    command: -f /mnt/locust/locust_home.py --master -H http://locust-master:8089
+    command: -f /mnt/locust/locust_home.py --master -H http://db-bench:8080
     environment:
       - JTL_API_TOKEN=at-ed78f00c-a43d-48b8-bf2a-b616e53be118
+      - SCENARIO_NAME=${SCENARIO_NAME:-async_db}
 
   locust-worker:
     image: locustio/locust
@@ -174,10 +176,10 @@ services:
     image: redis:latest
     container_name: redis
     ports:
-    - 6379:6379
+    - 6380:6379
   
   master-nodeexporter:
-    image: prom/node-exporter:v0.14.0
+    image: prom/node-exporter:v1.7.0
     ports:
       - "9100:9100"
     restart: always

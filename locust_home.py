@@ -4,6 +4,7 @@ from locust import HttpUser, TaskSet, SequentialTaskSet, task,  between, events,
 from uuid import uuid4 as u4
 from random import choice
 import json
+import os
 
 # import sys
 # import logging
@@ -87,5 +88,6 @@ class WebsiteUser(HttpUser):
     # wait_time = constant_total_ips(250)
 @events.init.add_listener
 def on_locust_init(environment, **_kwargs):
-    JtlListener(env=environment, project_name="parallel", scenario_name="async_db", backend_url="http://be", listener_url="http://listener")
+    scenario_name = os.environ.get("SCENARIO_NAME", "async_db")
+    JtlListener(env=environment, project_name="parallel", scenario_name=scenario_name, backend_url="http://be", listener_url="http://listener")
 

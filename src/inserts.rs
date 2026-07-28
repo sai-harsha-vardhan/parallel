@@ -95,17 +95,12 @@ impl Inserts {
         use crate::schema::payment_intent::dsl::*;
         let mut conn = pooling::get_connection(store).await;
         let pi = Self::make_pi();
-        // println!("{pi:#?}");
 
-        let pi = insert_into(payment_intent)
+        insert_into(payment_intent)
             .values(pi)
             .get_result(&mut conn)
             .await
-            .expect("Unable to insert");
-
-        // drop(conn);
-
-        pi
+            .expect("Unable to insert")
     }
 
     #[tracing::instrument(skip_all)]
@@ -114,6 +109,27 @@ impl Inserts {
         ix: i8,
     ) -> models::PaymentIntent {
         instrument(|| Self::insert_pi(store), ix).await
+    }
+
+    #[tracing::instrument(skip_all)]
+    pub async fn _insert_pi(store: pooling::DieselPureAsync) -> models::PaymentIntent {
+        use crate::schema::payment_intent::dsl::*;
+        let mut conn = pooling::get_connection(&store).await;
+        let pi = Self::make_pi();
+
+        insert_into(payment_intent)
+            .values(pi)
+            .get_result(&mut conn)
+            .await
+            .expect("Unable to insert")
+    }
+
+    #[tracing::instrument(skip_all)]
+    pub async fn _insert_pi_with_instrument(
+        store: pooling::DieselPureAsync,
+        ix: i8,
+    ) -> models::PaymentIntent {
+        instrument(|| Self::_insert_pi(store), ix).await
     }
 }
 
