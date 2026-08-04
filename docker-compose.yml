@@ -59,7 +59,8 @@ services:
       - DATABASE_URL=postgres://postgres:postgres@pg/diesel_demo
       - JAEGER_ENDPOINT=jaeger:6831
       - CARGO_BIN_NAME=${DB_MODE}
-      - DB_POOL_SIZE=64
+      - DB_POOL_SIZE=${DB_POOL_SIZE:-64}
+      - DB_MAX_LIFETIME_SECS=${DB_MAX_LIFETIME_SECS:-1800}
       - WORKER=4
       - SHUTDOWN_TIMEOUT=2000
       - BLOCK_THREADS_COUNT=512 

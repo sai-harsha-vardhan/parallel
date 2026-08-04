@@ -133,9 +133,14 @@ impl DatabasePooling for DieselAsync {
     #[allow(clippy::expect_used)]
     async fn build_pool(database_url: &str, max_size: u32) -> Self::ConnectionPool {
         let manager = Self::ConnectionManager::new(database_url);
+        let max_lifetime_secs: u64 = std::env::var("DB_MAX_LIFETIME_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1800);
         let pool = Self::ConnectionPool::builder()
             .max_size(max_size)
-            .queue_strategy(bb8::QueueStrategy::Fifo);
+            .queue_strategy(bb8::QueueStrategy::Fifo)
+            .max_lifetime(Some(std::time::Duration::from_secs(max_lifetime_secs)));
         pool.build(manager)
             .await
             .expect("Failed to create PostgreSQL connection pool")
